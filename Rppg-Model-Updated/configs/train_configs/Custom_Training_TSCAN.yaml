@@ -1,0 +1,115 @@
+BASE: ['']
+TOOLBOX_MODE: "train_and_test"
+TRAIN:
+  BATCH_SIZE: 16
+  EPOCHS: 30
+  LR: 1e-3
+  MODEL_FILE_NAME: Custom_TSCAN
+  DATA:
+    FS: 30
+    DATASET: SCAMPS # Pretrain on SCAMPS
+    DO_CHUNK: True
+    CHUNK_LENGTH: 160
+    CROP_FACE:
+      DO_CROP_FACE: True
+      BACKEND: 'HC'
+      USE_LARGE_FACE_BOX: True
+      LARGE_BOX_COEF: 1.5
+      RANDOM_CROP_FACTOR: 0.1
+    DATA_PATH: "/path/to/scamps/dataset"
+    CACHED_PATH: "/path/to/preprocessed/scamps"
+    EXP_DATA_NAME: ""
+    BEGIN: 0.0
+    END: 1.0
+    PREPROCESS:
+      DATA_TYPE: ['DiffNormalized']
+      LABEL_TYPE: ['DiffNormalized']
+      DO_CHUNK: True
+      CHUNK_LENGTH: 160
+      CROP_FACE:
+        DO_CROP_FACE: True
+        BACKEND: 'HC'
+        USE_LARGE_FACE_BOX: True
+        LARGE_BOX_COEF: 1.5
+      DYNAMIC_DETECTION: False
+      DYNAMIC_DETECTION_FREQUENCY : 160
+      H: 72
+      W: 72
+VALID:
+  DATA:
+    FS: 30
+    DATASET: SCAMPS
+    DO_CHUNK: True
+    CHUNK_LENGTH: 160
+    CROP_FACE:
+      DO_CROP_FACE: True
+      BACKEND: 'HC'
+      USE_LARGE_FACE_BOX: True
+      LARGE_BOX_COEF: 1.5
+    DATA_PATH: "/path/to/scamps/dataset"
+    CACHED_PATH: "/path/to/preprocessed/scamps"
+    EXP_DATA_NAME: ""
+    BEGIN: 0.0
+    END: 1.0
+    PREPROCESS:
+      DATA_TYPE: ['DiffNormalized']
+      LABEL_TYPE: ['DiffNormalized']
+      DO_CHUNK: True
+      CHUNK_LENGTH: 160
+      CROP_FACE:
+        DO_CROP_FACE: True
+        BACKEND: 'HC'
+        USE_LARGE_FACE_BOX: True
+        LARGE_BOX_COEF: 1.5
+      DYNAMIC_DETECTION: False
+      DYNAMIC_DETECTION_FREQUENCY : 160
+      H: 72
+      W: 72
+TEST:
+  METRICS: ['MAE', 'RMSE', 'MAPE', 'Pearson', 'SNR']
+  USE_LAST_EPOCH: True
+  DATA:
+    FS: 30
+    DATASET: MMPD
+    DO_CHUNK: True
+    CHUNK_LENGTH: 160
+    CROP_FACE:
+      DO_CROP_FACE: True
+      BACKEND: 'HC'
+      USE_LARGE_FACE_BOX: True
+      LARGE_BOX_COEF: 1.5
+    DATA_PATH: "/path/to/mmpd/dataset"
+    CACHED_PATH: "/path/to/preprocessed/mmpd"
+    EXP_DATA_NAME: ""
+    BEGIN: 0.0
+    END: 1.0
+    PREPROCESS:
+      DATA_TYPE: ['DiffNormalized']
+      LABEL_TYPE: ['DiffNormalized']
+      DO_CHUNK: True
+      CHUNK_LENGTH: 160
+      CROP_FACE:
+        DO_CROP_FACE: True
+        BACKEND: 'HC'
+        USE_LARGE_FACE_BOX: True
+        LARGE_BOX_COEF: 1.5
+      DYNAMIC_DETECTION: False
+      DYNAMIC_DETECTION_FREQUENCY : 160
+      H: 72
+      W: 72
+DEVICE: cuda:0
+NUM_OF_GPU_TRAIN: 1
+LOG:
+  PATH: runs/exp
+MODEL:
+  DROP_RATE: 0.2
+  NAME: Tscan
+  TSCAN:
+    FRAME_NUM: 160
+INFERENCE:
+  BATCH_SIZE: 16
+  EVALUATION_METHOD: "FFT"
+  EVALUATION_WINDOW:
+    USE_SMALLER_WINDOW: False
+    WINDOW_SIZE: 10
+    STEP_SIZE: 5
