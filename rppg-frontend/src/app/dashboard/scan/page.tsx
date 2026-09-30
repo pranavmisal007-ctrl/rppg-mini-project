@@ -72,7 +72,7 @@ export default function SimulatedScanPage() {
   useEffect(() => {
     if (!isScanning) return;
 
-    const ws = new WebSocket("ws://localhost:8765/");
+    const ws = new WebSocket("wss://sem5-rppg-mini-project-1.onrender.com/");
 
     const flushInterval = setInterval(flushMetrics, METRICS_UPDATE_INTERVAL_MS);
 
@@ -278,8 +278,11 @@ export default function SimulatedScanPage() {
                 )}
 
                 {phase3Data.hr > 100 && (
-                  <div className="mt-2 py-2 px-4 rounded bg-amber-500/20 border border-amber-500/40 text-amber-500 text-sm font-semibold text-center">
-                    BPM: {phase3Data.hr} - Results might be inaccurate due to poor illumination and motion instability. Kindly refer to ppG fallback system.
+                  <div className="mt-2 py-2 px-4 rounded bg-amber-500/20 border border-amber-500/40 text-amber-500 text-sm font-semibold text-center flex flex-col gap-2">
+                    <span>BPM: {phase3Data.hr} - Results might be inaccurate due to poor illumination and motion instability. Kindly refer to the PPG fallback system.</span>
+                    <a href="/dashboard/ppg" className="mx-auto mt-1 inline-block bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 px-3 py-1 rounded-md text-xs font-bold transition-colors">
+                      Use Contact PPG (Mobile)
+                    </a>
                   </div>
                 )}
 
