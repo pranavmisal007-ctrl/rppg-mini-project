@@ -48,6 +48,13 @@ export default function PPGPage() {
     const ctx = canvasRef.current.getContext("2d");
     if (!ctx) return;
 
+    if (videoRef.current.readyState < 2) {
+      if (isScanningRef.current) {
+        requestAnimationFrame(processFrame);
+      }
+      return;
+    }
+
     ctx.drawImage(videoRef.current, 0, 0, 30, 30);
     const brightness = getAverageBrightness(ctx, 30, 30);
     
@@ -109,10 +116,20 @@ export default function PPGPage() {
         }
       };
 
-      setIsScanning(true);
-      sampleBuffer.current = [];
-      setStatus("Starting...");
-      requestAnimationFrame(processFrame);
+      wsRef.current.onopen = () => {
+        isScanningRef.current = true;
+        setIsScanning(true);
+        sampleBuffer.current = [];
+        setStatus("Collecting data...");
+        requestAnimationFrame(processFrame);
+      };
+
+      wsRef.current.onerror = () => {
+        setStatus("Backend connection failed");
+        stopScan();
+      };
+
+      setStatus("Connecting to backend...");
     } catch (err) {
       setStatus("Failed to access camera");
       console.error(err);
