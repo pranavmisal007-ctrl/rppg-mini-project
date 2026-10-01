@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Heart } from "lucide-react";
 
-// NOTE: Change this to your Render URL if you deploy the backend!
-// e.g., "wss://sem5-rppg-mini-project-1.onrender.com/ws/contact-ppg"
-const WS_URL = "ws://localhost:8765/ws/contact-ppg";
+// Uses Render backend when deployed, falls back to localhost in dev.
+// Set NEXT_PUBLIC_CONTACT_PPG_WS_URL in Vercel Environment Variables.
+const WS_URL =
+  process.env.NEXT_PUBLIC_CONTACT_PPG_WS_URL ??
+  "ws://localhost:8765/ws/contact-ppg";
 
 export default function PPGPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -14,6 +16,10 @@ export default function PPGPage() {
   const streamRef = useRef<MediaStream | null>(null);
   
   const [isScanning, setIsScanning] = useState(false);
+  // Ref mirrors isScanning so processFrame (a rAF callback) always reads
+  // the latest value without capturing a stale closure.
+  const isScanningRef = useRef(false);
+  useEffect(() => { isScanningRef.current = isScanning; }, [isScanning]);
   const [metrics, setMetrics] = useState({ bpm: 0, hrv: 0, breathing: 0 });
   const [status, setStatus] = useState("Ready to start");
   const [torchError, setTorchError] = useState(false);
@@ -37,7 +43,7 @@ export default function PPGPage() {
   };
 
   const processFrame = () => {
-    if (!isScanning || !videoRef.current || !canvasRef.current) return;
+    if (!isScanningRef.current || !videoRef.current || !canvasRef.current) return;
     
     const ctx = canvasRef.current.getContext("2d");
     if (!ctx) return;
@@ -62,7 +68,7 @@ export default function PPGPage() {
       lastSendTime.current = now;
     }
 
-    if (isScanning) {
+    if (isScanningRef.current) {
       requestAnimationFrame(processFrame);
     }
   };
