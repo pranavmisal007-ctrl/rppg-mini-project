@@ -1,0 +1,10 @@
+.git
+**/__pycache__
+**/*.pyc
+rppg-frontend
+Rppg-Model-Updated
+heart-rate-monitor
+*.png
+*.md
+database_schema.sql
+run_training.sh

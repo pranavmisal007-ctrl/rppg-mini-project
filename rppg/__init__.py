@@ -8,3 +8,5 @@ from .processing import (
 )
 from .heart_rate import estimate_hr_welch, fuse_bpm_estimates
 from .temporal_filter import TemporalHRTracker, KalmanHRFilter
+from .engine import RPPGEngine
+from .processing import detrend_smoothness, resample_uniform, pos_wang, chrom_dehaan

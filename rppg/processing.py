@@ -143,3 +143,88 @@ def process_bvp_segment(bvp, fs):
     bvp = bvp * window
 
     return bvp
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  Windowed, long-trace pipeline primitives (used by rppg.engine)
+# ═══════════════════════════════════════════════════════════════════════════
+from numpy.lib.stride_tricks import sliding_window_view
+from scipy import sparse
+from scipy.sparse.linalg import spsolve
+
+
+def detrend_smoothness(x, lam=100.0):
+    """
+    Smoothness-priors detrending (Tarvainen 2002), as used by rPPG-Toolbox.
+    Removes slow baseline/illumination drift without distorting the pulse band.
+    """
+    x = np.asarray(x, dtype=np.float64)
+    n = len(x)
+    if n < 5:
+        return x - np.mean(x)
+    d2 = sparse.diags([1.0, -2.0, 1.0], [0, 1, 2], shape=(n - 2, n), format="csc")
+    a = sparse.identity(n, format="csc") + (lam ** 2) * (d2.T @ d2)
+    return x - spsolve(a.tocsc(), x)
+
+
+def resample_uniform(timestamps, values, fs):
+    """
+    Resample irregularly timed samples onto a uniform grid at `fs` Hz.
+    `values` is (n,) or (n, k). Returns (grid_times, resampled).
+    """
+    t = np.asarray(timestamps, dtype=np.float64)
+    v = np.asarray(values, dtype=np.float64)
+    if len(t) < 2:
+        return t, v
+    t, keep = np.unique(t, return_index=True)   # drop duplicate/out-of-order stamps
+    v = v[keep]
+    grid = np.arange(t[0], t[-1], 1.0 / fs)
+    if v.ndim == 1:
+        return grid, np.interp(grid, t, v)
+    return grid, np.stack([np.interp(grid, t, v[:, c]) for c in range(v.shape[1])], axis=1)
+
+
+def _windowed_projection(rgb, fs, win_sec, project):
+    """Shared overlap-add scaffold for window-based chrominance methods (POS, CHROM).
+
+    Fully vectorised: every sliding window is projected at once (the per-window Python loop used to
+    cost ~20 ms per estimate and held the GIL while frames were being processed).
+    `project` maps normalised windows (n_windows, 3, win) -> (n_windows, win).
+    """
+    n = len(rgb)
+    win = int(round(win_sec * fs))
+    out = np.zeros(n)
+    if n < win or win < 8:
+        return out
+    c = sliding_window_view(rgb, win, axis=0)                        # (nw, 3, win)
+    cn = c / (c.mean(axis=2, keepdims=True) + 1e-9)                  # temporal normalisation per window
+    h = project(cn)
+    h = h - h.mean(axis=1, keepdims=True)
+    nw = h.shape[0]
+    for k in range(win):                                             # overlap-add, 1-sample hop
+        out[k:k + nw] += h[:, k]
+    return out
+
+
+def _std_ratio(a, b):
+    return a.std(axis=1, keepdims=True) / (b.std(axis=1, keepdims=True) + 1e-9)
+
+
+def pos_wang(rgb, fs, win_sec=1.6):
+    """POS — Plane-Orthogonal-to-Skin (Wang et al., 2017). rgb: (n, 3) uniformly sampled."""
+    def project(cn):
+        s0 = cn[:, 1] - cn[:, 2]
+        s1 = -2.0 * cn[:, 0] + cn[:, 1] + cn[:, 2]
+        return s0 + _std_ratio(s0, s1) * s1
+
+    return _windowed_projection(rgb, fs, win_sec, project)
+
+
+def chrom_dehaan(rgb, fs, win_sec=1.6):
+    """CHROM (De Haan & Jeanne, 2013). rgb: (n, 3) uniformly sampled."""
+    def project(cn):
+        xs = 3.0 * cn[:, 0] - 2.0 * cn[:, 1]
+        ys = 1.5 * cn[:, 0] + cn[:, 1] - 1.5 * cn[:, 2]
+        return xs - _std_ratio(xs, ys) * ys
+
+    return _windowed_projection(rgb, fs, win_sec, project)

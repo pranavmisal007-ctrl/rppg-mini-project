@@ -66,15 +66,15 @@ Phase 3 runs deep-learning inference to extract the Blood Volume Pulse (BVP) and
 Navigate to the project root and install the Python dependencies:
 
 ```bash
-pip install fastapi uvicorn opencv-python mediapipe numpy scipy torch torchvision
+pip install -r requirements.txt
 ```
-*(Ensure PyTorch is installed with CUDA support if you have a compatible GPU, though the model can run on CPU).*
+*(`requirements.txt` pins a tested set; in particular MediaPipe needs `protobuf<5`. PhysNet is optional and off by default, enable it in `rppg/config.py` and `pip install torch`.)*
 
 Start the FastAPI server:
 ```bash
 python server.py
 ```
-*The server will start on `ws://localhost:8765`.*
+*The server listens on port 8765 (override with `PORT`). Face scan: `/ws/scan`, Contact PPG: `/ws/contact-ppg`, health check: `GET /`.*
 
 ### 2. Frontend Setup
 Navigate to the frontend directory:
@@ -88,6 +88,21 @@ Start the development server:
 npm run dev
 ```
 *The web interface will be accessible at `http://localhost:3000`.*
+
+---
+
+## 🚀 Deployment
+
+The browser captures its own camera and streams frames to the backend, so the backend can run anywhere (no server-side webcam).
+
+**Backend (Render, Docker):** deploys from the `Dockerfile`. Environment variables:
+*   `MAX_SCAN_SESSIONS` (default `2`) - concurrent face scans. Face tracking is CPU-heavy: use `1` on a 0.5 CPU instance. A free-tier instance (0.1 CPU) is too slow for live scanning.
+
+**Frontend (Vercel):** set these, then redeploy (they are baked in at build time):
+*   `NEXT_PUBLIC_SCAN_WS_URL=wss://<backend>.onrender.com/ws/scan`
+*   `NEXT_PUBLIC_CONTACT_PPG_WS_URL=wss://<backend>.onrender.com/ws/contact-ppg`
+
+Use `wss://` (not `ws://`): an https site cannot open an insecure WebSocket.
 
 ---
 

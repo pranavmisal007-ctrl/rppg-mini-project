@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Heart } from "lucide-react";
+import { upsertScan, newScanId } from "../../../lib/scanStore";
 
 // Uses Render backend when deployed, falls back to localhost in dev.
 // Set NEXT_PUBLIC_CONTACT_PPG_WS_URL in Vercel Environment Variables.
@@ -41,6 +42,9 @@ export default function PPGPage() {
   const lastVideoTime = useRef(-1);
   // Bumped by every start/stop so a stale async startScan can tell it was cancelled.
   const attemptRef = useRef(0);
+  const scanIdRef = useRef("");       // record this measurement writes to
+  const successesRef = useRef(0);    // consecutive-quality guard: one lucky window is not a result
+  const startedAtRef = useRef(0);
 
   useEffect(() => {
     return () => stopScan(false);
@@ -122,6 +126,9 @@ export default function PPGPage() {
     if (isScanningRef.current || wsRef.current) return;
     const attempt = ++attemptRef.current;
     const isCurrent = () => attemptRef.current === attempt;
+    scanIdRef.current = newScanId();
+    successesRef.current = 0;
+    startedAtRef.current = Date.now();
     setIsConnecting(true);
     setMetrics({ bpm: 0, hrv: 0, breathing: 0 });
     setTorchError(false);
@@ -223,6 +230,21 @@ export default function PPGPage() {
         }
         if (data.status === "success") {
           setMetrics({ bpm: data.bpm, hrv: data.hrv_rmssd, breathing: data.breathing_rate });
+          // Save after a few good windows; the same record then updates as the reading refines.
+          successesRef.current += 1;
+          if (successesRef.current >= 3 && scanIdRef.current) {
+            upsertScan({
+              id: scanIdRef.current,
+              ts: Date.now(),
+              source: "contact-ppg",
+              bpm: data.bpm,
+              bpmRaw: data.bpm,
+              inRange: true,
+              hrv: data.hrv_rmssd > 0 ? data.hrv_rmssd : undefined,
+              breathing: data.breathing_rate > 0 ? data.breathing_rate : undefined,
+              durationS: Math.round((Date.now() - startedAtRef.current) / 1000),
+            });
+          }
           setStatus("Measuring...");
         } else if (data.status === "waiting") {
           setStatus("Collecting data... keep your finger still");

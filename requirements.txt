@@ -1,10 +1,17 @@
-fastapi
-uvicorn[standard]
-opencv-python-headless
-mediapipe
-numpy
-scipy
-heartpy
---extra-index-url https://download.pytorch.org/whl/cpu
-torch==2.1.2+cpu
-torchvision==0.16.2+cpu
+# Web server
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+
+# Face landmarks. mediapipe 0.10.x needs protobuf 4.x (protobuf 5+ breaks it at startup) and
+# brings in opencv-contrib-python, which is the only OpenCV we install.
+mediapipe==0.10.13
+protobuf>=4.25.3,<5
+opencv-contrib-python==4.10.0.84
+
+# Signal processing
+numpy==1.26.4
+scipy==1.13.1
+heartpy==1.2.7
+
+# PhysNet (optional, RPPG_CONFIG["use_physnet"]) additionally needs torch; it is not installed here
+# because POS + CHROM carry the estimate and torch adds ~700 MB to the image.

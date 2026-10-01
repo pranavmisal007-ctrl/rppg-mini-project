@@ -1,5 +1,7 @@
-import numpy as np
 import time
+from collections import deque
+
+import numpy as np
 
 
 class KalmanHRFilter:
@@ -104,21 +106,62 @@ class KalmanHRFilter:
 
 
 class TemporalHRTracker:
-    """Wrapper around KalmanHRFilter maintaining the external API used by server.py."""
-    def __init__(self, maxlen=10, alpha=0.15, max_slew_rate=5.0):
-        self.kalman = KalmanHRFilter(
-            process_noise=0.3,
-            measurement_noise=12.0,
-            max_slew_bpm=max_slew_rate
-        )
+    """
+    Robust heart-rate tracker over successive window estimates.
+
+    Replaces the old Kalman wrapper, whose innovation gate could freeze the output on one value.
+    - Only confident estimates (>= min_confidence) enter the history.
+    - The reported value is the confidence-weighted median of the recent history, so a single
+      noise-locked window cannot move it.
+    - A value is only published once `min_consistent` recent estimates agree within `agree_bpm`
+      (a lone false positive never gets displayed).
+    - After publishing, it follows the median with a bounded slew (no jumps), and is dropped
+      if no confident estimate arrives for `stale_after` updates.
+    """
+    def __init__(self, maxlen=8, min_confidence=0.40, min_consistent=3,
+                 agree_bpm=6.0, max_slew_bpm=2.0, stale_after=15):
+        self.hist = deque(maxlen=maxlen)       # (bpm, confidence)
+        self.min_confidence = float(min_confidence)
+        self.min_consistent = int(min_consistent)
+        self.agree_bpm = float(agree_bpm)
+        self.max_slew = float(max_slew_bpm)
+        self.stale_after = int(stale_after)
+        self.value = 0.0
+        self._stale = 0
+
+    @staticmethod
+    def _weighted_median(values, weights):
+        order = np.argsort(values)
+        v, w = np.asarray(values)[order], np.asarray(weights)[order]
+        cum = np.cumsum(w)
+        return float(v[np.searchsorted(cum, 0.5 * cum[-1])])
 
     def add_estimate(self, bpm, confidence):
-        if bpm <= 0:
+        if bpm <= 0 or confidence < self.min_confidence:
+            self._stale += 1
+            if self._stale > self.stale_after:
+                self.reset()
             return
-        self.kalman.update(bpm, confidence)
+        self._stale = 0
+        self.hist.append((float(bpm), float(confidence)))
+
+        vals = np.array([b for b, _ in self.hist])
+        wts = np.array([c for _, c in self.hist])
+        med = self._weighted_median(vals, wts)
+        consistent = int(np.sum(np.abs(vals - med) <= self.agree_bpm))
+
+        if self.value == 0.0:
+            if consistent >= self.min_consistent:
+                self.value = med
+        elif consistent >= max(2, self.min_consistent - 1):
+            self.value += float(np.clip(med - self.value, -self.max_slew, self.max_slew))
+        elif abs(med - self.value) > 3 * self.agree_bpm and consistent >= self.min_consistent:
+            self.value = med          # sustained, agreed change of rate: re-lock
 
     def get_stable_bpm(self):
-        return self.kalman.get_bpm()
+        return float(self.value)
 
     def reset(self):
-        self.kalman.reset()
+        self.hist.clear()
+        self.value = 0.0
+        self._stale = 0

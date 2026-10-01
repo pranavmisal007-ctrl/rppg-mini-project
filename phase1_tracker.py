@@ -25,7 +25,14 @@ options = FaceLandmarkerOpt(
     min_face_presence_confidence=0.4,
     min_tracking_confidence=0.4,
 )
-landmarker = FaceLandmarker.create_from_options(options)
+
+
+def create_landmarker():
+    """A fresh VIDEO-mode landmarker. Each web session needs its own: it keeps tracking state."""
+    return FaceLandmarker.create_from_options(options)
+
+
+landmarker = create_landmarker()
 
 # ═══════════════════════════════════════════════════════════════════════════
 #  Landmark Index Groups

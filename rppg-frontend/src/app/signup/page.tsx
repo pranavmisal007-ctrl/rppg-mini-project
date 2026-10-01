@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ActivitySquare, Mail, Lock, User, ArrowRight } from "lucide-react";
+import { setProfileName } from "../../lib/scanStore";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -11,6 +12,8 @@ export default function SignupPage() {
 
   const handleSignup = (e: React.FormEvent) => {
     e.preventDefault();
+    const fullName = new FormData(e.currentTarget as HTMLFormElement).get("fullName");
+    if (typeof fullName === "string") setProfileName(fullName);
     setIsLoading(true);
     // Simulate network request
     setTimeout(() => {
@@ -43,6 +46,7 @@ export default function SignupPage() {
               <User className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
               <input 
                 type="text" 
+                name="fullName"
                 required
                 className="w-full bg-slate-950/50 border border-slate-800 rounded-xl py-2.5 pl-10 pr-4 text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors"
                 placeholder="John Doe"
