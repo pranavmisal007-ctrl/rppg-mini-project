@@ -5,9 +5,15 @@ import { AlertTriangle, Heart } from "lucide-react";
 
 // Uses Render backend when deployed, falls back to localhost in dev.
 // Set NEXT_PUBLIC_CONTACT_PPG_WS_URL in Vercel Environment Variables.
-const WS_URL =
-  process.env.NEXT_PUBLIC_CONTACT_PPG_WS_URL ??
-  "ws://localhost:8765/ws/contact-ppg";
+const ENV_WS_URL = process.env.NEXT_PUBLIC_CONTACT_PPG_WS_URL;
+
+// On a phone, "localhost" is the phone itself, so when no env var is set and the
+// page was opened via a LAN IP, point at that same host instead.
+const resolveWsUrl = () => {
+  if (ENV_WS_URL) return ENV_WS_URL;
+  const host = window.location.hostname || "localhost";
+  return `ws://${host}:8765/ws/contact-ppg`;
+};
 
 export default function PPGPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -103,8 +109,42 @@ export default function PPGPage() {
         setTorchError(true);
       }
 
-      wsRef.current = new WebSocket(WS_URL);
-      wsRef.current.onmessage = (event) => {
+      const url = resolveWsUrl();
+      const isInsecurePage = window.location.protocol === "https:" && url.startsWith("ws://");
+      if (isInsecurePage) {
+        setStatus("Backend URL must be wss:// on an https site. Set NEXT_PUBLIC_CONTACT_PPG_WS_URL.");
+        stopScan(false);
+        return;
+      }
+
+      let ws: WebSocket;
+      try {
+        ws = new WebSocket(url);
+      } catch (e) {
+        setStatus("Invalid backend URL");
+        stopScan(false);
+        return;
+      }
+      wsRef.current = ws;
+
+      // Render free tier can take ~50s to wake; give up after 60s instead of hanging.
+      const connectTimeout = setTimeout(() => {
+        if (ws.readyState !== WebSocket.OPEN) {
+          ws.close();
+          setStatus("Backend not responding. Try again in a minute.");
+          stopScan(false);
+        }
+      }, 60000);
+
+      ws.onclose = () => {
+        clearTimeout(connectTimeout);
+        if (isScanningRef.current) {
+          setStatus("Connection closed");
+          stopScan(false);
+        }
+      };
+
+      ws.onmessage = (event) => {
         const data = JSON.parse(event.data);
         if (data.status === "success") {
           setMetrics({ bpm: data.bpm, hrv: data.hrv_rmssd, breathing: data.breathing_rate });
@@ -116,7 +156,8 @@ export default function PPGPage() {
         }
       };
 
-      wsRef.current.onopen = () => {
+      ws.onopen = () => {
+        clearTimeout(connectTimeout);
         isScanningRef.current = true;
         setIsScanning(true);
         sampleBuffer.current = [];
@@ -124,9 +165,10 @@ export default function PPGPage() {
         requestAnimationFrame(processFrame);
       };
 
-      wsRef.current.onerror = () => {
-        setStatus("Backend connection failed");
-        stopScan();
+      ws.onerror = () => {
+        clearTimeout(connectTimeout);
+        setStatus(`Backend connection failed (${url})`);
+        stopScan(false);
       };
 
       setStatus("Connecting to backend...");
@@ -136,15 +178,20 @@ export default function PPGPage() {
     }
   };
 
-  const stopScan = () => {
+  const stopScan = (resetStatus = true) => {
+    isScanningRef.current = false;
     setIsScanning(false);
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
     }
     if (wsRef.current) {
-      wsRef.current.close();
+      const ws = wsRef.current;
+      wsRef.current = null;
+      ws.onclose = null;
+      ws.close();
     }
-    setStatus("Stopped");
+    if (resetStatus) setStatus("Stopped");
   };
 
   return (
