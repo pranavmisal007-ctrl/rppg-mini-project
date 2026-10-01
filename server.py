@@ -5,6 +5,7 @@ import time
 import base64
 import asyncio
 import math
+import heartpy as hp
 from collections import deque
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -406,6 +407,53 @@ async def websocket_endpoint(websocket: WebSocket):
     await websocket.accept()
     print("Client connected!")
     await generate_frames(websocket)
+
+@app.websocket("/ws/contact-ppg")
+async def contact_ppg_endpoint(websocket: WebSocket):
+    await websocket.accept()
+    print("Contact PPG Client connected!")
+    
+    try:
+        while True:
+            data = await websocket.receive_json()
+            samples = data.get("samples", [])
+            sample_rate = data.get("sample_rate", 30.0)
+            
+            if len(samples) < 90: # Wait for at least 3 seconds of data
+                await websocket.send_json({"status": "waiting", "message": "Collecting data..."})
+                continue
+
+            try:
+                filtered_signal = hp.filter_signal(
+                    samples, 
+                    cutoff=[0.7, 3.5], 
+                    sample_rate=sample_rate, 
+                    order=3, 
+                    filtertype='bandpass'
+                )
+                
+                working_data, measures = hp.process(filtered_signal, sample_rate=sample_rate)
+                
+                bpm = measures['bpm']
+                rmssd = measures['rmssd']
+                breathing_rate = measures['breathing_rate']
+                
+                await websocket.send_json({
+                    "status": "success",
+                    "bpm": round(bpm, 2),
+                    "hrv_rmssd": round(rmssd, 2),
+                    "breathing_rate": round(breathing_rate, 2)
+                })
+                
+            except hp.exceptions.BadSignalWarning:
+                await websocket.send_json({"status": "error", "message": "Poor signal quality or contact lost."})
+            except Exception as e:
+                await websocket.send_json({"status": "error", "message": "Processing error."})
+                
+    except WebSocketDisconnect:
+        print("Contact PPG Client disconnected.")
+    except Exception as e:
+        print(f"Contact PPG WebSocket error: {e}")
 
 
 if __name__ == "__main__":
