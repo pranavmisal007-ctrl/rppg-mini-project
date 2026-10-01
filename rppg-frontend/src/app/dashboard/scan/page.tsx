@@ -72,7 +72,7 @@ export default function SimulatedScanPage() {
   useEffect(() => {
     if (!isScanning) return;
 
-    const ws = new WebSocket("wss://sem5-rppg-mini-project-1.onrender.com/");
+    const ws = new WebSocket("ws://localhost:8765");
 
     const flushInterval = setInterval(flushMetrics, METRICS_UPDATE_INTERVAL_MS);
 

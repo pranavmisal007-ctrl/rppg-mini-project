@@ -15,6 +15,11 @@ export function FallbackWarning({ show }: FallbackWarningProps) {
         <p className="text-sm text-red-200 mt-1">
           Switching to flashlight-assisted contact PPG mode. Please place your finger over the rear camera lens and flash.
         </p>
+        <div className="mt-3">
+          <a href="/dashboard/ppg" className="inline-block bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-200 px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
+            Go to Contact PPG Fallback
+          </a>
+        </div>
       </div>
     </div>
   );

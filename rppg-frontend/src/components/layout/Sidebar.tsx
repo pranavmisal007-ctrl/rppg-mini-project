@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ActivitySquare, LineChart, LogOut, Settings } from "lucide-react";
+import { LayoutDashboard, ActivitySquare, LineChart, LogOut, Settings, Smartphone } from "lucide-react";
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -10,6 +10,7 @@ export function Sidebar() {
   const navItems = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
     { name: "Live Scan", href: "/dashboard/scan", icon: ActivitySquare },
+    { name: "Contact PPG", href: "/dashboard/ppg", icon: Smartphone },
     { name: "Reports", href: "/dashboard/reports", icon: LineChart },
     { name: "Settings", href: "#", icon: Settings },
   ];

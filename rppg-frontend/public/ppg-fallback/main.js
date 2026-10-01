@@ -140,10 +140,17 @@ const heartRateMonitor = (function () {
 			throw Error("Unable to start video stream");
 		}
 
+		let torchAvailable = false;
 		try {
-			setTorchStatus(VIDEO_STREAM, true);
+			await setTorchStatus(VIDEO_STREAM, true);
+			torchAvailable = true;
 		} catch (e) {
-			alert("Error:" + e);
+			console.warn("Torch not available:", e);
+		}
+
+		if (!torchAvailable) {
+			const notice = document.getElementById("torch-notice");
+			if (notice) notice.style.display = "block";
 		}
 
 		SAMPLING_CANVAS.width = IMAGE_WIDTH;
@@ -204,11 +211,17 @@ const heartRateMonitor = (function () {
 		// Try to enable flashlight
 		try {
 			const track = stream.getVideoTracks()[0];
+			const capabilities = track.getCapabilities?.() || {};
+			if (!capabilities.torch) {
+				console.warn("Torch not supported by this camera track.");
+				throw new Error("Torch not supported");
+			}
 			await track.applyConstraints({
 				advanced: [{ torch: status }],
 			});
 		} catch (error) {
-			alert("Starting torch failed.\nError: " + error.message);
+			console.warn("Starting torch failed.\nError: " + error.message);
+			throw error;
 		}
 	};
 
