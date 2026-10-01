@@ -239,7 +239,7 @@ export default function PPGPage() {
         )}
 
         <button 
-          onClick={isScanning ? stopScan : startScan}
+          onClick={() => (isScanning ? stopScan() : startScan())}
           className={`px-8 py-4 rounded-full font-bold text-lg transition-all ${
             isScanning 
               ? "bg-rose-500/20 text-rose-400 border border-rose-500/50 hover:bg-rose-500/30" 
