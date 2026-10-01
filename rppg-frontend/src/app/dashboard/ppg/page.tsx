@@ -80,7 +80,7 @@ export default function PPGPage() {
 
       try {
         const track = stream.getVideoTracks()[0];
-        const capabilities = track.getCapabilities?.() || {};
+        const capabilities = (track.getCapabilities?.() as any) || {};
         if (capabilities.torch) {
           await track.applyConstraints({ advanced: [{ torch: true }] } as any);
         } else {
