@@ -8,10 +8,9 @@ mediapipe==0.10.13
 protobuf>=4.25.3,<5
 opencv-contrib-python==4.10.0.84
 
-# Signal processing
+# Signal processing (contact PPG in contact_ppg.py needs only numpy + scipy)
 numpy==1.26.4
 scipy==1.13.1
-heartpy==1.2.7
 
 # PhysNet (optional, RPPG_CONFIG["use_physnet"]) additionally needs torch; it is not installed here
 # because POS + CHROM carry the estimate and torch adds ~700 MB to the image.
