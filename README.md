@@ -1,4 +1,4 @@
-# Adaptive Contactless Vital Sign Monitoring (rPPG)
+# Adaptive and Contactless Vital Sign Monitoring (rPPG)
 
 This project is a real-time computer vision and deep learning interface for a smartphone-based health monitoring platform. It uses Remote Photoplethysmography (rPPG) to measure vital signs (like heart rate, SpO2, HRV, and Stress) entirely contact-free by detecting micro-color changes in the human face caused by blood flow.
 
